@@ -1,0 +1,25 @@
+# Maintainer: Vanguard Arts SRL <https://vanguardarts.vip/>
+pkgname=ux2-resume-fix
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Fix crackling USB audio after suspend/resume (systemd system-sleep hook)"
+arch=('any')
+url="https://github.com/VanguardArts/ux2-resume-fix"
+license=('GPL-3.0-or-later')
+depends=('bash' 'systemd' 'util-linux')
+install=ux2-resume-fix.install
+source=("$pkgname-$pkgver.tar.gz::https://github.com/VanguardArts/ux2-resume-fix/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    install -Dm755 ux2-resume-fix "$pkgdir/usr/bin/ux2-resume-fix"
+    install -Dm644 packaging/ux2-resume-fix.desktop \
+        "$pkgdir/usr/share/applications/ux2-resume-fix.desktop"
+    install -Dm644 packaging/ux2-resume-fix.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/ux2-resume-fix.svg"
+    for sz in 16 24 32 48 64 96 128 256 512; do
+        install -Dm644 "packaging/icons/hicolor/${sz}x${sz}/apps/ux2-resume-fix.png" \
+            "$pkgdir/usr/share/icons/hicolor/${sz}x${sz}/apps/ux2-resume-fix.png"
+    done
+}

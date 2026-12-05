@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Reset UX2 Audio
+Comment=Fix crackling audio after resume
+Exec=ux2-resume-fix reset
+Icon=ux2-resume-fix
+Terminal=true
+Categories=Audio;AudioVideo;Utility;
+StartupNotify=false

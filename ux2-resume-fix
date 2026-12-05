@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+#
+# ux2-resume-fix — fix crackling / slowed-down audio on USB audio interfaces
+# (e.g. the Line 6 POD Studio UX2) after a system suspend/resume.
+#
+# The snd_usb_line6 (and similar USB-audio) drivers don't re-sync the device's
+# internal sample-rate clock after suspend, so playback comes back slow and
+# distorted. Replugging the device fixes it. This tool automates that: on wake
+# it re-enumerates the device on the USB bus and restarts each user's PipeWire
+# so running apps reconnect cleanly.
+#
+# Commands:
+#   install     Install the systemd system-sleep hook (requires root).
+#   uninstall   Remove the system-sleep hook (requires root).
+#   status      Report configured/detected devices and hook status.
+#   reset       Replug the device and restart PipeWire right now (requires root).
+#   --help      Show usage.
+#   --version   Show version.
+
+set -euo pipefail
+
+VERSION="1.0.0"
+CONF="/etc/ux2-resume-fix.conf"
+HOOK="/usr/lib/systemd/system-sleep/99-ux2-resume-fix"
+DEFAULT_DEVICES="0e41:4151"    # Line 6 POD Studio UX2
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+
+info() { printf '\342\200\242 %s\n' "$*"; }
+warn() { printf '\041 %s\n' "$*" >&2; }
+
+# Print configured vendor:product pairs, one per line (hex "vid:pid").
+devices() {
+    if [ -r "$CONF" ]; then
+        grep -E '^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$' "$CONF" 2>/dev/null || true
+    else
+        printf '%s\n' "$DEFAULT_DEVICES"
+    fi
+}
+
+# Re-enumerate each configured device (equivalent to unplug/replug).
+reset_device() {
+    local found=0 dev_id vid pid dev
+    while read -r dev_id; do
+        [ -n "$dev_id" ] || continue
+        vid="${dev_id%%:*}"; pid="${dev_id##*:}"
+        for dev in /sys/bus/usb/devices/*/; do
+            [ -r "${dev}idVendor" ] && [ -r "${dev}idProduct" ] || continue
+            [ "$(cat "${dev}idVendor" 2>/dev/null)" = "$vid" ] || continue
+            [ "$(cat "${dev}idProduct" 2>/dev/null)" = "$pid" ] || continue
+            echo 0 > "${dev}authorized" 2>/dev/null || true
+            sleep 1
+            echo 1 > "${dev}authorized" 2>/dev/null || true
+            logger -t ux2-resume-fix "re-enumerated ${vid}:${pid}"
+            info "reset ${vid}:${pid}"
+            found=1
+        done
+    done < <(devices)
+    [ "$found" = 1 ] || warn "no matching USB audio device found"
+}
+
+restart_pipewire_for_user() {
+    local user="$1" uid="$2" rt="/run/user/${uid}"
+    [ -d "$rt" ] || return 0
+    runuser -u "$user" -- env XDG_RUNTIME_DIR="$rt" \
+        systemctl --user is-active --quiet pipewire 2>/dev/null || return 0
+    if runuser -u "$user" -- env XDG_RUNTIME_DIR="$rt" \
+            systemctl --user restart pipewire pipewire-pulse wireplumber 2>/dev/null; then
+        logger -t ux2-resume-fix "restarted PipeWire for ${user} (${uid})"
+        info "restarted PipeWire for ${user}"
+    fi
+}
+
+restart_pipewire() {
+    local user uid
+    while IFS=: read -r user _ uid _ _ _ _; do
+        [ "${uid:-0}" -ge 1000 ] 2>/dev/null || continue
+        [ "$uid" -lt 60000 ] 2>/dev/null || continue
+        restart_pipewire_for_user "$user" "$uid"
+    done < <(getent passwd)
+}
+
+do_reset() {
+    [ "$(id -u)" -eq 0 ] || exec sudo "$SELF" reset
+    reset_device
+    sleep 1
+    restart_pipewire
+}
+
+install_hook() {
+    [ "$(id -u)" -eq 0 ] || exec sudo "$SELF" install
+    mkdir -p /usr/lib/systemd/system-sleep
+    cat > "$HOOK" <<EOF
+#!/bin/bash
+# Installed by ux2-resume-fix. On resume, replug USB audio and restart PipeWire.
+case "\$1" in
+    pre)  exit 0 ;;
+    post) logger -t ux2-resume-fix "post-resume hook fired"; exec "$SELF" reset ;;
+esac
+exit 0
+EOF
+    chmod 0755 "$HOOK"
+    info "installed hook -> $HOOK"
+}
+
+uninstall_hook() {
+    [ "$(id -u)" -eq 0 ] || exec sudo "$SELF" uninstall
+    rm -f "$HOOK"
+    info "removed hook $HOOK"
+}
+
+status() {
+    local dev_id vid pid dev found=0
+    info "ux2-resume-fix v$VERSION"
+    echo
+    echo "Configured device(s):"
+    devices | sed 's/^/  /' || echo "  (none)"
+    echo
+    echo "Detected device(s):"
+    while read -r dev_id; do
+        [ -n "$dev_id" ] || continue
+        vid="${dev_id%%:*}"; pid="${dev_id##*:}"
+        for dev in /sys/bus/usb/devices/*/; do
+            [ -r "${dev}idVendor" ] && [ -r "${dev}idProduct" ] || continue
+            if [ "$(cat "${dev}idVendor" 2>/dev/null)" = "$vid" ] \
+               && [ "$(cat "${dev}idProduct" 2>/dev/null)" = "$pid" ]; then
+                echo "  ${vid}:${pid}  ->  ${dev%/}  (present)"
+                found=1
+            fi
+        done
+    done < <(devices)
+    [ "$found" = 1 ] || echo "  (none present)"
+    echo
+    if [ -x "$HOOK" ]; then
+        echo "hook: installed ($HOOK)"
+    else
+        echo "hook: NOT installed"
+    fi
+    if [ -r "$CONF" ]; then
+        echo "config: $CONF"
+    else
+        echo "config: defaults (create $CONF to override the device list)"
+    fi
+}
+
+usage() {
+    cat <<'EOF'
+Usage: ux2-resume-fix <command>
+
+Commands:
+  install      Install the resume hook (systemd system-sleep). Requires root.
+  uninstall    Remove the resume hook. Requires root.
+  status       Show configured/detected devices and hook status.
+  reset        Replug the device and restart PipeWire now. Requires root.
+
+Options:
+  --help       Show this help.
+  --version    Show the version.
+
+The device list defaults to "0e41:4151" (Line 6 POD Studio UX2). To add devices,
+create /etc/ux2-resume-fix.conf with one "vendorid:productid" (hex) per line:
+
+  0e41:4151
+EOF
+}
+
+case "${1:-}" in
+    install)   install_hook ;;
+    uninstall) uninstall_hook ;;
+    status)    status ;;
+    reset)     do_reset ;;
+    --version|-V|-v) echo "ux2-resume-fix $VERSION" ;;
+    --help|-h|"") usage ;;
+    *) usage >&2; exit 2 ;;
+esac

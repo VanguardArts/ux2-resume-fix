@@ -1,0 +1,25 @@
+# Build artifacts
+build/
+dist/
+*.deb
+*.rpm
+*.AppImage
+*.flatpak
+*.pkg.tar.*
+
+# Nix
+result/
+.direnv/
+
+# Flatpak
+.flatpak-builder/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

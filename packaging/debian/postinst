@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Install/refresh the systemd system-sleep hook.
+if command -v ux2-resume-fix >/dev/null 2>&1; then
+    ux2-resume-fix install >/dev/null 2>&1 || true
+fi
+
+# Refresh the desktop entry database so the launcher shows up.
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+fi
+
+exit 0

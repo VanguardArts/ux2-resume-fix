@@ -1,0 +1,16 @@
+Package: ux2-resume-fix
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: all
+Depends: bash, systemd, util-linux
+Maintainer: Vanguard Arts SRL <https://vanguardarts.vip/>
+Homepage: https://github.com/VanguardArts/ux2-resume-fix
+Description: fix crackling audio on USB interfaces after resume
+ Re-enumerates a USB audio interface (such as the Line 6 POD Studio UX2)
+ and restarts PipeWire after a system suspend/resume, fixing the slowed-down,
+ distorted playback that some USB-audio drivers produce when their sample-rate
+ clock desyncs across sleep.
+ .
+ Installs a systemd system-sleep hook that runs automatically on wake, so the
+ fix is applied without unplugging the device or restarting applications.

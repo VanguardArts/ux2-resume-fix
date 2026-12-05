@@ -1,0 +1,11 @@
+post_install() {
+    ux2-resume-fix install >/dev/null 2>&1 || true
+}
+
+post_upgrade() {
+    ux2-resume-fix install >/dev/null 2>&1 || true
+}
+
+pre_remove() {
+    rm -f /usr/lib/systemd/system-sleep/99-ux2-resume-fix
+}
