@@ -141,7 +141,7 @@ sudo apt remove ux2-resume-fix       # .deb
 sudo dnf remove ux2-resume-fix       # .rpm (Fedora/RHEL)
 sudo zypper remove ux2-resume-fix    # .rpm (openSUSE)
 sudo pacman -R ux2-resume-fix        # PKGBUILD
-nix profile remove ux2-resume-fix    # NixOS / Nix (if installed via `nix profile`)
+# nix run is ephemeral — leaves nothing installed
 ./uninstall.sh                       # portable install
 ```
 
