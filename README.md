@@ -138,8 +138,10 @@ USB audio interfaces, create `/etc/ux2-resume-fix.conf` with one
 
 ```bash
 sudo apt remove ux2-resume-fix       # .deb
-sudo dnf remove ux2-resume-fix       # .rpm
+sudo dnf remove ux2-resume-fix       # .rpm (Fedora/RHEL)
 sudo zypper remove ux2-resume-fix    # .rpm (openSUSE)
+sudo pacman -R ux2-resume-fix        # PKGBUILD
+# nix run is ephemeral — leaves nothing installed
 ./uninstall.sh                       # portable install
 ```
 
