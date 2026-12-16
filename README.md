@@ -157,13 +157,13 @@ make rpm          # -> build/rpm/RPMS/noarch/*.rpm
 `.github/workflows/release.yml` builds the `.deb` and `.rpm` on every `v*` tag
 and attaches them to a GitHub release.
 
-## Website & Support
-
-- **Website:** https://vanguardarts.vip/
-- **Support:** [https://vanguardarts.vip/contact](https://vanguardarts.vip/contact)
-
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE).
+[GPL-3.0-or-later](LICENSE) © 2026 [Vanguard Arts SRL](https://vanguardarts.vip/).
 
-Copyright © 2026 Vanguard Arts SRL.
+## Vanguard Arts
+
+ux2-resume-fix is made by **Vanguard Arts SRL**.
+
+- **Website:** https://vanguardarts.vip/
+- **Contact and support:** https://vanguardarts.vip/contact
